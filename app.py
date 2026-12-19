@@ -439,7 +439,7 @@ elif page == "Prediksi Status Mahasiswa":
     st.header("Prediksi Status Akademik Mahasiswa")
     st.write(
         "Masukkan data mahasiswa pada formulir berikut. Model akan memprediksi "
-        "salah satu status: Dropout, Enrolled, atau Graduate."
+        "apakah mahasiswa berpotensi Dropout atau diperkirakan Graduate."
     )
 
     if not MODEL_PATH.exists():
@@ -532,50 +532,69 @@ elif page == "Prediksi Status Mahasiswa":
             type="primary"
         )
 
+
     if submitted:
         input_df = pd.DataFrame([input_data], columns=feature_columns)
 
         try:
-            prediction = model.predict(input_df)[0]
+            prediction = int(model.predict(input_df)[0])
+
+            # Konversi label binary menjadi nama status
+            status_label = {
+                1: "Dropout",
+                0: "Graduate"
+            }
+
+            predicted_status = status_label[prediction]
+
             st.divider()
             st.subheader("Hasil Prediksi")
 
-            if prediction == "Dropout":
-                st.error(f"Prediksi status: **{prediction}**")
+            if prediction == 1:
+                st.error("Prediksi status: **Dropout**")
                 st.write(
-                    "Mahasiswa ini perlu ditinjau lebih lanjut dan dapat diprioritaskan "
-                    "untuk pemeriksaan kebutuhan pendampingan."
-                )
-            elif prediction == "Enrolled":
-                st.warning(f"Prediksi status: **{prediction}**")
-                st.write(
-                    "Model memperkirakan mahasiswa berada pada status Enrolled."
+                    "Mahasiswa terindikasi berpotensi mengalami dropout. "
+                    "Institusi disarankan melakukan pemeriksaan lebih lanjut "
+                    "dan memberikan pendampingan yang sesuai."
                 )
             else:
-                st.success(f"Prediksi status: **{prediction}**")
+                st.success("Prediksi status: **Graduate**")
                 st.write(
-                    "Model memperkirakan mahasiswa berada pada status Graduate."
+                    "Mahasiswa diprediksi memiliki status akhir Graduate "
+                    "berdasarkan pola yang dipelajari model."
                 )
 
+            # Menampilkan probabilitas setiap kelas
             if hasattr(model, "predict_proba"):
                 probabilities = model.predict_proba(input_df)[0]
-                probability_df = pd.DataFrame({
-                    "Status": model.classes_,
-                    "Probabilitas (%)": probabilities * 100
-                }).sort_values("Probabilitas (%)", ascending=False)
 
-                st.subheader("Probabilitas Setiap Status")
+                probability_df = pd.DataFrame({
+                    "Status": [
+                        status_label[int(label)]
+                        for label in model.classes_
+                    ],
+                    "Probabilitas (%)": probabilities * 100
+                }).sort_values(
+                    "Probabilitas (%)",
+                    ascending=False
+                )
+
+                st.subheader("Probabilitas Prediksi")
+
                 st.dataframe(
-                    probability_df.style.format({"Probabilitas (%)": "{:.2f}%"}),
+                    probability_df.style.format({
+                        "Probabilitas (%)": "{:.2f}%"
+                    }),
                     use_container_width=True,
                     hide_index=True
                 )
+
                 st.bar_chart(
                     probability_df.set_index("Status")["Probabilitas (%)"]
                 )
 
             st.caption(
-                "Hasil prediksi merupakan estimasi model dan bukan keputusan final. "
+                "Hasil prediksi merupakan estimasi model, bukan keputusan final. "
                 "Lakukan verifikasi dengan kondisi mahasiswa yang sebenarnya."
             )
 
@@ -606,10 +625,19 @@ else:
     )
 
     st.subheader("Target Prediksi")
-    st.write("Kolom target: `Status`")
-    st.write("- `Dropout`")
-    st.write("- `Enrolled`")
-    st.write("- `Graduate`")
+
+    st.write("Kolom target: `Target`")
+
+    st.write("- `1` = Dropout")
+    st.write("- `0` = Graduate")
+
+    st.subheader("Data Enrolled")
+
+    st.write(
+        "Mahasiswa dengan status Enrolled tidak digunakan dalam proses "
+        "pelatihan model. Data tersebut dipisahkan untuk menjadi data "
+        "yang dapat diprediksi menggunakan model binary classification."
+    )
 
     st.subheader("Catatan Penggunaan")
     st.warning(
